@@ -1,28 +1,58 @@
-# Semantic-Similarity-Estimator
-In this project, an intelligent system is built to estimate the semantic similarity of any given pair of words. In this way, the system can quickly find the synonym of a word, provided a group of candidates.
+# Semantic Similarity Estimator
 
-The semantic similarity is measured using the semantic descriptor vector of each word, which is represented as  where  is the number of sentences in which both the word  and  have appeared. For example, in the paragraph
+Rank candidate words by how similarly they’re used in a text corpus. This Python tool builds a context vector for each word from the sentences it appears in, then compares those vectors using cosine similarity.
 
-I am a sick man. I am a spiteful man. I am an unattractive man.
-​ -- From Notes from the Underground by Fyodor Dostoyevsky
-descriptor = {'i':3,'am':3,'a':2,'sick':1,'spiteful':1,'an':1,'unattractive':1}
+## Demo
 
-The semantic descriptor vector of each word can be therefore expressed in a similar way, which are vectors u={u1,u2...un} and v = {v1,v2,...,vn}.
-Thus, the semantic similarity of the words, u and v, can be calculated as
-$$\left( \sum_{i=1}^n u_i v_i \right)\div\left(\sum_{k=1}^n u_i^2 \right) \left( \sum_{k=1}^n v_i^2 \right)^(0.5)$$
+In the bundled corpus, *kitten* and *cat* both appear with *drinks milk* and *chases yarn*. Here’s what the estimator returns.
 
- 
+```console
+$ python3 Semantic_similarity.py
+Target word: kitten
+  cat: 1.000
+  rabbit: 0.309
+  train: 0.204
+Best match: cat
+```
 
-where ui·vi is the product of the number of times that the given word appears together with the word ui and that it apears together with the word . In other words, if a word only appears with u, but not v, the product of ui·vi will equal 0.
+## Run it on your own text
 
-After comparing with all candidates, the word with the highest similarity will be chosen as the synonym.
+Use Python 3.8 or later. The project uses only the standard library. From the repository root, pass one or more plain-text corpus files, followed by a target word and its candidates.
 
-Usage
-Directory Structure
-sw.txt, wp.txt and test.txt: all text files that are used to retrieve the synonym of a given word.
-synonyms.py: contains all functions to clean up the texts and calculate the semantic similarity.
-Testing Example
-The functionality can be tested using codes similar to the following:
-      sem_descriptors = build_semantic_descriptors_from_files(["wp.txt", "sw.txt"])
-      res = run_similarity_test("test.txt", sem_descriptors, cosine_similarity)
-      print(res, "of the guesses were correct")
+```sh
+python3 Semantic_similarity.py --corpus examples/corpus.txt kitten cat rabbit train
+```
+
+Replace `examples/corpus.txt` with your own file. Repeat `--corpus FILE` to combine files. The CLI matches words case-insensitively and reports candidates missing from the corpus. If multiple candidates share the highest score, the first one listed wins.
+
+## How it works
+
+1. Split the corpus into sentences at periods, question marks, and exclamation marks.
+2. For each pair of distinct words, count the sentences that contain both. Repeated words within one sentence count once.
+3. Compare the target’s context vector with each candidate’s vector. For these nonnegative counts, a cosine score of 1 means the context vectors point in the same direction, while 0 means they share no context words. Empty context vectors also score 0.
+
+Scores depend on the training text. Words can share a context even when they have different meanings, and common words such as *the* can contribute to a match.
+
+## Evaluate a set of questions
+
+Put one question per line in a text file. Each line contains the target, the expected answer, and the candidate list, with the expected answer included among the candidates. Use lowercase words with descriptors built from corpus files.
+
+```text
+kitten cat cat rabbit train
+```
+
+Save the row as `questions.txt` and run the evaluator from Python. It returns the percentage of questions answered correctly.
+
+```python
+from Semantic_similarity import (
+    build_semantic_descriptors_from_files,
+    cosine_similarity,
+    run_similarity_test,
+)
+
+descriptors = build_semantic_descriptors_from_files(["examples/corpus.txt"])
+accuracy = run_similarity_test("questions.txt", descriptors, cosine_similarity)
+print(f"{accuracy:.1f}% correct")
+```
+
+Based on semantic similarity starter code by Michael Guerzhoy.
